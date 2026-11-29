@@ -34,6 +34,8 @@ uv sync --extra dmet --extra ebcc --extra dyson
 uv run pytest
 ```
 
+The code and test guidelines are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
 
 Quickstart
 ----------
