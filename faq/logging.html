@@ -1,0 +1,154 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Controlling the output &mdash; Vayesta 1.0.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=8d563738"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Installing mpi4py" href="mpi4py.html" />
+    <link rel="prev" title="Installing OpenBLAS from source" href="blas.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            Vayesta
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../intro.html">Introduction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../install.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quickstart/index.html">Quickstart</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="index.html">FAQ</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="blas.html">Installing OpenBLAS from source</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">Controlling the output</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#command-line-options">Command line options</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="mpi4py.html">Installing mpi4py</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../apidoc/modules.html">API</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">Vayesta</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="index.html">FAQ</a></li>
+      <li class="breadcrumb-item active">Controlling the output</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/faq/logging.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="controlling-the-output">
+<h1>Controlling the output<a class="headerlink" href="#controlling-the-output" title="Link to this heading"></a></h1>
+<p>On import, Vayesta logs to the terminal and to the files <code class="docutils literal notranslate"><span class="pre">vlog.txt</span></code> and <code class="docutils literal notranslate"><span class="pre">verr.txt</span></code> (warnings and errors only).
+This can be changed by calling <code class="docutils literal notranslate"><span class="pre">vayesta.setup()</span></code> in the job script:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">vayesta</span>
+
+<span class="n">vayesta</span><span class="o">.</span><span class="n">setup</span><span class="p">(</span><span class="n">log_level</span><span class="o">=</span><span class="n">logging</span><span class="o">.</span><span class="n">DEBUG</span><span class="p">,</span> <span class="n">logfile</span><span class="o">=</span><span class="s2">"job.txt"</span><span class="p">,</span> <span class="n">errfile</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Arguments that are not given keep their default values (or the values of the command line options below).
+Calling <code class="docutils literal notranslate"><span class="pre">vayesta.setup()</span></code> again replaces the output set up by the previous call.
+The extension <code class="docutils literal notranslate"><span class="pre">.txt</span></code> is added to log file names that do not end with it.
+In MPI runs, the log file names get the suffix <code class="docutils literal notranslate"><span class="pre">.mpi&lt;rank&gt;</span></code>, e.g. <code class="docutils literal notranslate"><span class="pre">vlog.mpi0.txt</span></code>.</p>
+<p>Vayesta’s terminal output and log files can be switched off with</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">vayesta</span><span class="o">.</span><span class="n">setup</span><span class="p">(</span><span class="n">quiet</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">logfile</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">errfile</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">log_info</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Its messages are then only handled by the logging configuration of the program, via the logger <code class="docutils literal notranslate"><span class="pre">&quot;vayesta&quot;</span></code>.
+In MPI runs, the ranks other than the master rank still write a log file (<code class="docutils literal notranslate"><span class="pre">output.mpi&lt;rank&gt;.txt</span></code>).
+Note that this only applies after the call: <code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">vayesta</span></code> currently still sets up the default output first.</p>
+<p>To print the versions of Vayesta and its dependencies, e.g. for a bug report, use <code class="docutils literal notranslate"><span class="pre">print(vayesta.info())</span></code>.</p>
+<section id="command-line-options">
+<h2>Command line options<a class="headerlink" href="#command-line-options" title="Link to this heading"></a></h2>
+<p>The output can also be set with command line options of the job script.
+These options are planned to be removed (see <a class="reference external" href="https://github.com/BoothGroup/Vayesta/issues/220">issue #220</a>),
+since they also take the options of programs that import Vayesta. New scripts should call <code class="docutils literal notranslate"><span class="pre">vayesta.setup()</span></code>
+instead.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">[~]$ </span>python<span class="w"> </span>job.py<span class="w"> </span>--log<span class="w"> </span>job<span class="w"> </span>-vv<span class="w">            </span><span class="c1"># Log file job.txt, debug level</span>
+<span class="gp">[~]$ </span>python<span class="w"> </span>job.py<span class="w"> </span>-q<span class="w"> </span>--errlog<span class="w"> </span>verr-job.txt<span class="w">  </span><span class="c1"># No terminal output, different error log</span>
+</pre></div>
+</div>
+<p>Run <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-c</span> <span class="pre">&quot;import</span> <span class="pre">vayesta&quot;</span> <span class="pre">--help</span></code> for all options.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="blas.html" class="btn btn-neutral float-left" title="Installing OpenBLAS from source" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="mpi4py.html" class="btn btn-neutral float-right" title="Installing mpi4py" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2022.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
