@@ -1,9 +1,17 @@
+import argparse
 import io
 import logging
+import sys
+import warnings
 
 import pytest
 
 import vayesta
+import vayesta.core.foldscf
+import vayesta.ewf
+import vayesta.rpa
+from vayesta.core import cmdargs
+from vayesta.tests import testsystems
 
 
 @pytest.fixture
@@ -160,3 +168,149 @@ def test_setup_failure_keeps_configuration(tmp_path, restore_logging):
         vayesta.setup(logfile="log.txt", errfile=False, quiet=True, output_dir=str(blocker / "sub"), log_info=False)
     assert vayesta._handlers == handlers
     assert all(hdl in vayesta.log.handlers for hdl in handlers)
+
+
+@pytest.fixture
+def not_setup(monkeypatch, tmp_path, restore_logging):
+    """State before the output is set up, with the default command line `prog` and working directory `tmp_path`."""
+    monkeypatch.setattr(vayesta, "_is_setup", False)
+    monkeypatch.setattr(sys, "argv", ["prog"])
+    monkeypatch.chdir(tmp_path)
+
+
+def test_ensure_setup(tmp_path, not_setup):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        vayesta._ensure_setup()
+    assert vayesta._is_setup
+    handlers = vayesta._handlers[:]
+    # stderr, stdout, log file and error log file
+    assert len(handlers) == 4
+    assert vayesta.log.level == logging.INFO
+    assert (tmp_path / "vlog.txt").exists()
+    # Only the first call sets up the output
+    vayesta._ensure_setup()
+    assert vayesta._handlers == handlers
+
+
+def test_ensure_setup_after_setup(monkeypatch, not_setup):
+    vayesta.setup(log_level=logging.DEBUG, logfile=False, errfile=False, quiet=True, log_info=False)
+    monkeypatch.setattr(sys, "argv", ["prog", "-q", "--log", "job"])
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        vayesta._ensure_setup()
+    assert vayesta._handlers == []
+    assert vayesta.log.level == logging.DEBUG
+
+
+def test_setup_ignores_command_line(monkeypatch, not_setup):
+    monkeypatch.setattr(sys, "argv", ["prog", "-q", "-vv"])
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        vayesta.setup(logfile=False, errfile=False, log_info=False)
+    assert vayesta.log.level == logging.INFO
+    # Terminal output, despite -q
+    assert len(vayesta._handlers) == 2
+
+
+def test_ensure_setup_command_line(monkeypatch, tmp_path, not_setup):
+    argv = ["prog", "input", "-q", "--log", "job", "-vv", "-o", "out", "--errlog-level", "40", "--no-mpi", "-k"]
+    monkeypatch.setattr(sys, "argv", argv[:])
+    with pytest.warns(FutureWarning) as record:
+        vayesta._ensure_setup()
+    # --no-mpi is reported on import
+    assert len(record) == 1
+    message = str(record[0].message)
+    assert "vayesta.setup(quiet=True, logfile='job', log_level=10, output_dir='out', errfile_level=40)" in message
+    assert sys.argv == argv
+    assert vayesta.log.level == logging.DEBUG
+    # No terminal output
+    assert all(isinstance(hdl, logging.FileHandler) for hdl in vayesta._handlers)
+    assert vayesta.errhandler is not None
+    assert vayesta.errhandler.level == 40
+    vayesta.log.info("info message")
+    for hdl in vayesta._handlers:
+        hdl.flush()
+    assert "info message" in (tmp_path / "out" / "job.txt").read_text()
+
+
+def test_ensure_setup_invalid_command_line(monkeypatch, not_setup):
+    monkeypatch.setattr(sys, "argv", ["prog", "--log-level", "debug"])
+    with pytest.warns(FutureWarning, match="could not be parsed"):
+        vayesta._ensure_setup()
+    # Default output
+    assert vayesta.log.level == logging.INFO
+    assert len(vayesta._handlers) == 4
+
+
+def test_new_log_before_setup(tmp_path, not_setup):
+    vayesta.new_log("new.txt")
+    # The default output was set up first, so the new log file is kept
+    vayesta._ensure_setup()
+    vayesta.log.info("in new log")
+    for hdl in vayesta._handlers:
+        hdl.flush()
+    assert "in new log" in (tmp_path / "new.txt").read_text()
+    assert "in new log" not in (tmp_path / "vlog.txt").read_text()
+
+
+def test_parse_cmd_args():
+    assert cmdargs.parse_cmd_args([]) == {}
+    assert cmdargs.parse_cmd_args(["input", "-q", "-k", "name", "-vv"]) == {"quiet": True, "log_level": 10}
+    assert cmdargs.parse_cmd_args(["--mpi"]) == {"mpi": True}
+    assert cmdargs.parse_cmd_args(["--no-mpi"]) == {"mpi": False}
+    # --help is left to the program
+    assert cmdargs.parse_cmd_args(["--help", "-h"]) == {}
+    with pytest.raises(argparse.ArgumentError):
+        cmdargs.parse_cmd_args(["--log-level", "debug"])
+    with pytest.raises(argparse.ArgumentError):
+        cmdargs.parse_cmd_args(["--log"])
+
+
+def test_parse_cmd_args_default(monkeypatch):
+    argv = ["prog", "-q"]
+    monkeypatch.setattr(sys, "argv", argv[:])
+    assert cmdargs.parse_cmd_args() == {"quiet": True}
+    assert sys.argv == argv
+
+
+def test_mpi_option(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["prog", "-q"])
+    monkeypatch.delenv("VAYESTA_MPI", raising=False)
+    assert vayesta._mpi_option() is None
+    monkeypatch.setenv("VAYESTA_MPI", "")
+    assert vayesta._mpi_option() is None
+    monkeypatch.setenv("VAYESTA_MPI", "0")
+    assert vayesta._mpi_option() is False
+    monkeypatch.setenv("VAYESTA_MPI", "1")
+    assert vayesta._mpi_option() is True
+    monkeypatch.setenv("VAYESTA_MPI", "yes")
+    with pytest.raises(ValueError, match="VAYESTA_MPI"):
+        vayesta._mpi_option()
+
+
+@pytest.mark.parametrize(("option", "value"), [("--mpi", 1), ("--no-mpi", 0)])
+def test_mpi_option_command_line(monkeypatch, option, value):
+    # The deprecated command line options take precedence over the environment variable
+    monkeypatch.setenv("VAYESTA_MPI", str(1 - value))
+    monkeypatch.setattr(sys, "argv", ["prog", option])
+    with pytest.warns(FutureWarning, match="VAYESTA_MPI=%d" % value):
+        assert vayesta._mpi_option() is bool(value)
+
+
+@pytest.mark.parametrize(
+    "create",
+    [
+        lambda: vayesta.ewf.EWF(testsystems.water_sto3g.rhf()),
+        lambda: vayesta.rpa.RPA(testsystems.water_sto3g.rhf()),
+        lambda: vayesta.rpa.ssRPA(testsystems.water_sto3g.rhf()),
+        lambda: vayesta.rpa.ssRIRPA(testsystems.water_sto3g.rhf()),
+        lambda: vayesta.core.foldscf.fold_scf(testsystems.h2_sto3g_k311.rhf()),
+    ],
+    ids=["EWF", "RPA", "ssRPA", "ssRIRPA", "fold_scf"],
+)
+def test_entry_points_set_up_output(monkeypatch, create):
+    calls = []
+    monkeypatch.setattr(vayesta, "_ensure_setup", lambda: calls.append(None))
+    create()
+    assert calls

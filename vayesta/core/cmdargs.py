@@ -1,54 +1,59 @@
+"""Deprecated command line options of Vayesta.
+
+The options are read from `sys.argv`, which also contains the options of programs that import Vayesta. They will be
+removed; use :func:`vayesta.setup` and the environment variable ``VAYESTA_MPI`` instead.
+"""
+
 import argparse
 import sys
-
-DEFAULT_LOG = "vlog.txt"
-DEFAULT_ERR = "verr.txt"
-DEFAULT_LOGLVL = 20
-DEFAULT_ERRLVL = 30
+from collections.abc import Sequence
+from typing import Any
 
 
-def parse_cmd_args():
-    parser = argparse.ArgumentParser(allow_abbrev=False)
-    # Log files
-    parser.add_argument(
-        "-o",
-        "--output-dir",
-        default=".",
-        help="directory for Vayesta output files [default: current working directory]",
+def _make_parser() -> argparse.ArgumentParser:
+    # Options that are not given are not added to the namespace (argument_default=SUPPRESS). There is no --help
+    # option, since it would exit the program that imports Vayesta.
+    parser = argparse.ArgumentParser(
+        add_help=False, allow_abbrev=False, argument_default=argparse.SUPPRESS, exit_on_error=False
     )
-    parser.add_argument("--log", default="vlog.txt", help="name of the log file [default: %s]" % DEFAULT_LOG)
-    parser.add_argument("--errlog", default="verr.txt", help="name of the error log file [default: %s]" % DEFAULT_ERR)
-    # Log level
-    parser.add_argument(
-        "--log-level",
-        type=int,
-        default=DEFAULT_LOGLVL,
-        help="logging level for the log file [default: %d]" % DEFAULT_LOGLVL,
-    )
-    parser.add_argument(
-        "--errlog-level",
-        type=int,
-        default=DEFAULT_ERRLVL,
-        help="logging level for the error log file [default: %d]" % DEFAULT_ERRLVL,
-    )
-    parser.add_argument("-q", "--quiet", action="store_true", help="Do not print to terminal")
-    # Enables infov:
-    parser.add_argument("-v", action="store_const", dest="log_level", const=15, help="Enables verbose logging output.")
-    # Enables debug, timing
-    parser.add_argument(
-        "-vv", action="store_const", dest="log_level", const=10, help="Enables very verbose logging output."
-    )
-    # Enables debugv, timingv, trace
-    parser.add_argument(
-        "-vvv", action="store_const", dest="log_level", const=1, help="Enables complete logging output."
-    )
+    # The destinations are the keyword arguments of vayesta.setup()
+    parser.add_argument("-o", "--output-dir", dest="output_dir")
+    parser.add_argument("--log", dest="logfile")
+    parser.add_argument("--errlog", dest="errfile")
+    parser.add_argument("--log-level", dest="log_level", type=int)
+    parser.add_argument("--errlog-level", dest="errfile_level", type=int)
+    parser.add_argument("-q", "--quiet", dest="quiet", action="store_true")
+    parser.add_argument("-v", dest="log_level", action="store_const", const=15)
+    parser.add_argument("-vv", dest="log_level", action="store_const", const=10)
+    parser.add_argument("-vvv", dest="log_level", action="store_const", const=1)
     # MPI
-    parser.add_argument(
-        "--mpi", action="store_true", dest="mpi", default=None, help="Import mpi4py [default: attempt import]"
-    )
-    parser.add_argument("--no-mpi", action="store_false", dest="mpi", default=None, help="Do not import mpi4py")
-    args, unknown_args = parser.parse_known_args()
+    parser.add_argument("--mpi", dest="mpi", action="store_true")
+    parser.add_argument("--no-mpi", dest="mpi", action="store_false")
+    return parser
 
-    # Remove known arguments:
-    sys.argv = [sys.argv[0], *unknown_args]
-    return args
+
+def parse_cmd_args(argv: Sequence[str] | None = None) -> dict[str, Any]:
+    """Return the Vayesta options given on the command line.
+
+    Other arguments are ignored, and `sys.argv` is not modified.
+
+    Parameters
+    ----------
+    argv : sequence of str, optional
+        Arguments to parse. Default: ``sys.argv[1:]``.
+
+    Returns
+    -------
+    options : dict
+        The options that were given. The keys are the keyword arguments of :func:`vayesta.setup`, and ``"mpi"``
+        for the options ``--mpi`` (True) and ``--no-mpi`` (False).
+
+    Raises
+    ------
+    argparse.ArgumentError
+        If the value of an option is missing or invalid.
+    """
+    if argv is None:
+        argv = sys.argv[1:]
+    args, _ = _make_parser().parse_known_args(list(argv))
+    return vars(args)

@@ -1,9 +1,11 @@
 import sys
 import os
+import argparse
 import logging
 import subprocess
 import platform
 import importlib
+import warnings
 from pathlib import Path
 from types import ModuleType
 from typing import Literal
@@ -14,14 +16,48 @@ from vayesta.mpi import init_mpi
 
 __version__ = "1.0.1"
 
-# Command line arguments
-args = cmdargs.parse_cmd_args()
+
+def _mpi_option() -> bool | None:
+    """Whether to use MPI, from the environment variable ``VAYESTA_MPI`` or the deprecated command line options.
+
+    Returns
+    -------
+    use_mpi : bool or None
+        True if mpi4py is required, False if it should not be imported, and None if it should be used if it can be
+        imported.
+
+    Raises
+    ------
+    ValueError
+        If ``VAYESTA_MPI`` is set to a value other than 0 or 1.
+    """
+    try:
+        option = cmdargs.parse_cmd_args().get("mpi")
+    except argparse.ArgumentError:
+        # Reported when the output is set up
+        option = None
+    if option is not None:
+        warnings.warn(
+            "The command line options --mpi and --no-mpi are deprecated and will be removed in a future release. "
+            "Set the environment variable VAYESTA_MPI=%d instead." % option,
+            FutureWarning,
+            stacklevel=3,
+        )
+        return option
+    value = os.environ.get("VAYESTA_MPI", "")
+    if value == "":
+        return None
+    if value not in ("0", "1"):
+        raise ValueError("Environment variable VAYESTA_MPI must be 0 or 1, not %r" % value)
+    return value == "1"
+
 
 # Initialization of MPI
-if args.mpi is None:
+_use_mpi = _mpi_option()
+if _use_mpi is None:
     init_mpi(True, required=False)
 else:
-    init_mpi(args.mpi)
+    init_mpi(_use_mpi)
 from vayesta.mpi import mpi
 
 # Logging
@@ -103,54 +139,90 @@ def info() -> str:
 # Handlers added by setup and new_log
 _handlers: list[logging.Handler] = []
 errhandler: logging.Handler | None = None
+# True once setup has been called
+_is_setup = False
 
 
 def setup(
-    log_level: int | None = None,
-    logfile: str | Literal[False] | None = None,
-    errfile: str | Literal[False] | None = None,
-    errfile_level: int | None = None,
-    quiet: bool | None = None,
-    output_dir: str | os.PathLike[str] | None = None,
+    log_level: int = logging.INFO,
+    logfile: str | Literal[False] = "vlog.txt",
+    errfile: str | Literal[False] = "verr.txt",
+    errfile_level: int = logging.WARNING,
+    quiet: bool = False,
+    output_dir: str | os.PathLike[str] = ".",
     log_info: bool = True,
 ) -> None:
     """Set up the output of Vayesta, i.e. the handlers of the Vayesta logger.
 
-    This is called on import of Vayesta, using the command line arguments. It can be called again to reconfigure
-    the output, in which case the handlers added by the previous call are removed.
+    If this is not called, the default output is set up when the first embedding object (or another object of
+    Vayesta that logs, e.g. of the RPA classes) is created. Calling it again replaces the handlers added by the
+    previous call.
 
     Parameters
     ----------
     log_level : int, optional
-        Log level of the Vayesta logger. Default: command line argument `--log-level` (or `-v`, `-vv`, `-vvv`).
+        Log level of the Vayesta logger. Default: ``logging.INFO``.
     logfile : str or False, optional
         Name of the log file, or False for no log file. On MPI ranks other than the master rank, a log file is always
-        written. Default: command line argument `--log`.
+        written. Default: "vlog.txt".
     errfile : str or False, optional
-        Name of the error log file, or False for no error log file. Default: command line argument `--errlog`.
+        Name of the error log file, or False for no error log file. Default: "verr.txt".
     errfile_level : int, optional
-        Log level of the error log file. Default: command line argument `--errlog-level`.
+        Log level of the error log file. Default: ``logging.WARNING``.
     quiet : bool, optional
-        If True, do not log to stdout and stderr. Default: command line argument `-q`.
+        If True, do not log to stdout and stderr. Default: False.
     output_dir : str or os.PathLike, optional
-        Directory of the log files. Default: command line argument `-o`.
+        Directory of the log files. Default: current working directory.
     log_info : bool, optional
         If True, log the Vayesta version and, at debug level, the information returned by :func:`info`.
         Default: True.
     """
+    global _is_setup
     _setup_handlers(
-        log_level=args.log_level if log_level is None else log_level,
-        logfile=args.log if logfile is None else logfile,
-        errfile=args.errlog if errfile is None else errfile,
-        errfile_level=args.errlog_level if errfile_level is None else errfile_level,
-        quiet=args.quiet if quiet is None else quiet,
-        output_dir=args.output_dir if output_dir is None else output_dir,
+        log_level=log_level,
+        logfile=logfile,
+        errfile=errfile,
+        errfile_level=errfile_level,
+        quiet=quiet,
+        output_dir=output_dir,
     )
+    _is_setup = True
     if log_info:
         log.info("Vayesta version %s", __version__)
         # Only collect the system information (which runs git) if it is logged
         if log.isEnabledFor(logging.DEBUG):
             log.debug("%s", _system_info())
+
+
+def _ensure_setup() -> None:
+    """Set up the default output, unless :func:`setup` has been called before.
+
+    Called by the entry points of Vayesta, such as the constructor of the embedding classes. The default output uses
+    the deprecated command line options, if any are given.
+    """
+    if _is_setup:
+        return
+    try:
+        options = cmdargs.parse_cmd_args()
+    except argparse.ArgumentError as e:
+        warnings.warn(
+            "Ignoring Vayesta's command line options, since they could not be parsed (%s). The command line options "
+            "are deprecated and will be removed in a future release; call vayesta.setup() to set up the output." % e,
+            FutureWarning,
+            stacklevel=3,
+        )
+        options = {}
+    # Reported on import
+    options.pop("mpi", None)
+    if options:
+        kwargs = ", ".join("%s=%r" % item for item in options.items())
+        warnings.warn(
+            "Vayesta's command line options are deprecated and will be removed in a future release. "
+            "Call vayesta.setup(%s) in the script instead." % kwargs,
+            FutureWarning,
+            stacklevel=3,
+        )
+    setup(**options)
 
 
 def _setup_handlers(
@@ -209,6 +281,8 @@ def new_log(
     By default, this replaces the handlers added by Vayesta, except the error log file. Handlers added by other code
     are kept.
     """
+    # Set up the default output first, such that it does not replace the new log file later
+    _ensure_setup()
     if fmt is None:
         fmt = vlog.VFormatter(indent=True)
     if remove_existing:
@@ -221,6 +295,3 @@ def new_log(
     hdl = vlog.VFileHandler(str(logname), formatter=fmt)
     log.addHandler(hdl)
     _handlers.append(hdl)
-
-
-setup()

@@ -1,3 +1,4 @@
+import vayesta
 from vayesta.core import vlog
 import copy
 import tempfile
@@ -53,6 +54,7 @@ class FoldedSCF:
     _from_kmf = ["converged", "exxdiv", "verbose", "max_memory", "conv_tol", "conv_tol_grad", "stdout", "_eri"]
 
     def __init__(self, kmf, kpt=np.zeros(3), **kwargs):
+        vayesta._ensure_setup()
         # Create a copy, so that the original mean-field object does not get modified
         kmf = copy.copy(kmf)
         # Support for k-point symmetry:
