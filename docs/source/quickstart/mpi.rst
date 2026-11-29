@@ -32,6 +32,10 @@ calculate their assigned set of embedding problems sequentially.
 It is never advised to use more MPI processes than there are fragments; the additional processes
 will simply be idle.
 
+MPI is used if ``mpi4py`` can be imported. The environment variable ``VAYESTA_MPI`` changes this:
+with ``VAYESTA_MPI=0``, ``mpi4py`` is not imported, and with ``VAYESTA_MPI=1``, importing Vayesta fails if
+``mpi4py`` cannot be imported.
+
 Note that if a multithreaded BLAS library is linked, then the embedding
 problems assigned to each MPI rank will in general still be solved in a multithreaded fashion.
 Therefore, a good strategy is to assign the MPI ranks to separate nodes (ideally equal to the number

@@ -1,4 +1,8 @@
 import logging
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import vayesta
 
@@ -49,3 +53,29 @@ def test_deprecated_logged_once_as_warning():
 def test_get_git_hash_without_git(monkeypatch, tmp_path):
     monkeypatch.setenv("PATH", str(tmp_path))
     assert vayesta.get_git_hash(str(tmp_path)) == "<Not Found>"
+
+
+def test_import_sets_up_no_output(tmp_path):
+    """Importing Vayesta adds no handlers and creates no files, also when Vayesta's command line options are given."""
+    code = (
+        "import vayesta\n"
+        "assert not vayesta._is_setup\n"
+        "assert vayesta._handlers == []\n"
+        "vayesta.log.warning('warning before setup')\n"
+    )
+    # Import the same Vayesta as the tests
+    pythonpath = [str(Path(vayesta.__file__).parent.parent), os.environ.get("PYTHONPATH", "")]
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, pythonpath))}
+    env.pop("VAYESTA_MPI", None)
+    result = subprocess.run(
+        [sys.executable, "-c", code, "--log", "job", "-o", "out"],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == ""
+    assert "warning before setup" not in result.stderr
+    assert "Vayesta" not in result.stderr
+    assert list(tmp_path.iterdir()) == []

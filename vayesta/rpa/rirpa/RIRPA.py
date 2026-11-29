@@ -1,3 +1,4 @@
+import vayesta
 from vayesta.core import vlog
 
 import numpy as np
@@ -54,6 +55,7 @@ class ssRIRRPA:
         lov=None,
         compress=0,
     ):
+        vayesta._ensure_setup()
         self.mf = dfmf
         self.rixc = rixc
         self.log = log or vlog.getLogger(__name__)

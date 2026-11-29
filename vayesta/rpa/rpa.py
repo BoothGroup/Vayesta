@@ -4,6 +4,7 @@ Note that we only use the spin-block formulation of all matrices, rather than fu
 final diagonalisation is 2^3=8 times more expensive than hypothetically possible. However, this code is only for
 comparison."""
 
+import vayesta
 from vayesta.core import vlog
 from timeit import default_timer as timer
 
@@ -21,6 +22,7 @@ class RPA:
     """
 
     def __init__(self, mf, log=None):
+        vayesta._ensure_setup()
         self.mf = mf
         self.log = log or vlog.getLogger(__name__)
 
