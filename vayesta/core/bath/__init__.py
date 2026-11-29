@@ -9,6 +9,7 @@ from vayesta.core.bath.bno import BNO_Threshold
 from vayesta.core.bath.bno import BNO_Bath
 from vayesta.core.bath.bno import MP2_BNO_Bath as MP2_Bath_RHF
 from vayesta.core.bath.bno import UMP2_BNO_Bath as MP2_Bath_UHF
+from vayesta.core.bath.bno import MP2_1h_BNO_Bath as MP2_1h_Bath_RHF
 
 from vayesta.core.bath.rpa import RPA_BNO_Bath
 
@@ -34,6 +35,13 @@ def MP2_Bath(fragment, *args, **kwargs):
         return MP2_Bath_RHF(fragment, *args, **kwargs)
     if fragment.base.is_uhf:
         return MP2_Bath_UHF(fragment, *args, **kwargs)
+
+
+def MP2_1h_Bath(fragment, *args, **kwargs):
+    if fragment.base.is_rhf:
+        return MP2_1h_Bath_RHF(fragment, *args, **kwargs)
+    if fragment.base.is_uhf:
+        raise NotImplementedError
 
 
 def RPA_Bath(fragment, *args, **kwargs):

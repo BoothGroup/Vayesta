@@ -208,6 +208,12 @@ class Embedding:
                 Threshold for MP2 natural orbital truncation. Orbitals with eigenvalues larger than
                 `threshold` will be added as bath orbitals.
 
+        MP2 bath with a single hole in the cluster (`bathtype = 'mp2-1h'`, spin-restricted only):
+
+            threshold : float
+                Threshold for MP2 natural orbital truncation, as for the MP2 bath. The natural orbitals are constructed
+                from MP2 amplitudes with a single hole in the occupied cluster space, see `MP2_1h_BNO_Bath`.
+
         R2 bath (`bathtype = 'R2'`):
 
             rcut : float

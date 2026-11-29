@@ -1,9 +1,10 @@
 import unittest
 
 import numpy as np
+import vayesta.ewf
 from vayesta.core.bath import DMET_Bath
 from vayesta.core.bath import EwDMET_Bath
-from vayesta.core.bath import MP2_Bath, RPA_Bath
+from vayesta.core.bath import MP2_Bath, MP2_1h_Bath, RPA_Bath
 from vayesta.core.qemb import Embedding
 from vayesta.core.qemb import UEmbedding
 from vayesta.tests.common import TestCase
@@ -137,6 +138,97 @@ class MP2_BNO_Test(TestCase):
         self.assertAllclose(rbno_bath_occ.occup, ubno_bath_occ.occup[1])
         self.assertAllclose(rbno_bath_vir.occup, ubno_bath_vir.occup[0])
         self.assertAllclose(rbno_bath_vir.occup, ubno_bath_vir.occup[1])
+
+
+class MP2_1h_BNO_Test(TestCase):
+    def _get_reference_occup(self, emb: Embedding, dmet_bath: DMET_Bath, occtype: str) -> np.ndarray:
+        """BNO occupations from (Ka|jb) integrals, with a single hole (K) in the occupied cluster space."""
+        mf = emb.mf
+        ovlp, fock = mf.get_ovlp(), mf.get_fock()
+        nocc = np.count_nonzero(mf.mo_occ > 0)
+        c_occ, c_vir = mf.mo_coeff[:, :nocc], mf.mo_coeff[:, nocc:]
+        e_occ, e_vir = mf.mo_energy[:nocc], mf.mo_energy[nocc:]
+        c_loc = dmet_bath.c_cluster_occ
+        e_loc, r_loc = np.linalg.eigh(np.linalg.multi_dot((c_loc.T, fock, c_loc)))
+        c_loc = np.dot(c_loc, r_loc)
+        g = emb.get_eris_array((c_loc, c_vir, c_occ, c_vir)).transpose(0, 2, 1, 3)
+        e_kjab = (
+            e_loc[:, None, None, None]
+            + e_occ[None, :, None, None]
+            - e_vir[None, None, :, None]
+            - e_vir[None, None, None, :]
+        )
+        t = g / e_kjab
+        if occtype == "occupied":
+            dm = 2 * np.einsum("kiab,kjab->ij", t, t) - np.einsum("kiab,kjba->ij", t, t)
+            c_mo, c_env = c_occ, dmet_bath.c_env_occ
+        else:
+            # Average of the density matrices with the cluster hole in the first and in the second position:
+            tx = t.transpose(0, 1, 3, 2)
+            dm = np.einsum("kjac,kjbc->ab", t, 2 * t - tx) / 2 + np.einsum("kjac,kjbc->ab", tx, 2 * tx - t) / 2
+            c_mo, c_env = c_vir, dmet_bath.c_env_vir
+        r_env = np.linalg.multi_dot((c_env.T, ovlp, c_mo))
+        return np.linalg.eigvalsh(np.linalg.multi_dot((r_env, dm, r_env.T)))[::-1]
+
+    def test_occupations(self):
+        """Compare to occupations from explicitly constructed amplitudes, with and without density fitting."""
+        for system in (testsystems.water_ccpvdz, testsystems.water_ccpvdz_df):
+            emb = Embedding(system.rhf())
+            with emb.iao_fragmentation() as f:
+                frag = f.add_atomic_fragment("O")
+            dmet_bath = DMET_Bath(frag)
+            dmet_bath.kernel()
+            for occtype in ("occupied", "virtual"):
+                bath = MP2_1h_Bath(frag, dmet_bath, occtype=occtype)
+                c_env = dmet_bath.c_env_occ if occtype == "occupied" else dmet_bath.c_env_vir
+                self.assertAllclose(bath.occup, self._get_reference_occup(emb, dmet_bath, occtype), atol=1e-10)
+                self.assertEqual(bath.coeff.shape, c_env.shape)
+                self.assertAllclose(
+                    np.linalg.multi_dot((bath.coeff.T, emb.get_ovlp(), bath.coeff)), np.eye(c_env.shape[-1])
+                )
+                self.assertTrue(np.all(bath.occup > -1e-12))
+
+    def test_complete_occupied_cluster(self):
+        """If the cluster contains all occupied orbitals, the 1h and 2h virtual density matrices are identical."""
+        emb = Embedding(testsystems.water_ccpvdz_df.rhf())
+        with emb.iao_fragmentation() as f:
+            frag = f.add_atomic_fragment([0, 1, 2])
+        dmet_bath = DMET_Bath(frag)
+        dmet_bath.kernel()
+        self.assertEqual(dmet_bath.c_env_occ.shape[-1], 0)
+        bath_1h = MP2_1h_Bath(frag, dmet_bath, occtype="virtual")
+        bath_2h = MP2_Bath(frag, dmet_bath, occtype="virtual")
+        self.assertAllclose(bath_1h.occup, bath_2h.occup, atol=1e-10)
+
+    def test_ewf(self):
+        """Embedded CCSD with a truncated and with the complete bath."""
+        mf = testsystems.water_ccpvdz_df.rhf()
+        emb = vayesta.ewf.EWF(mf, bath_options=dict(bathtype="mp2-1h", threshold=1e-4))
+        emb.kernel()
+        self.assertAllclose(emb.e_corr, -0.2106668371, atol=1e-6)
+        self.assertEqual([x.cluster.norb_active for x in emb.fragments], [23, 15, 15])
+        emb = vayesta.ewf.EWF(mf, bath_options=dict(bathtype="mp2-1h", threshold=-1))
+        emb.kernel()
+        self.assertAllclose(emb.e_corr, testsystems.water_ccpvdz_df.rccsd().e_corr, atol=1e-6)
+
+    def test_not_implemented(self):
+        emb = Embedding(testsystems.water_ccpvdz_df.rhf())
+        with emb.iao_fragmentation() as f:
+            frag = f.add_atomic_fragment("O")
+        dmet_bath = DMET_Bath(frag)
+        dmet_bath.kernel()
+        bath = MP2_1h_Bath(frag, dmet_bath, occtype="virtual")
+        with self.assertRaises(NotImplementedError):
+            bath.get_finite_bath_correction(dmet_bath.c_cluster_vir, bath.coeff)
+        with self.assertRaises(ValueError):
+            MP2_1h_Bath(frag, dmet_bath, occtype="virtual", project_dmet_order=1)
+        uemb = UEmbedding(testsystems.water_ccpvdz_df.uhf())
+        with uemb.iao_fragmentation() as f:
+            ufrag = f.add_atomic_fragment("O")
+        udmet_bath = DMET_Bath(ufrag)
+        udmet_bath.kernel()
+        with self.assertRaises(NotImplementedError):
+            MP2_1h_Bath(ufrag, udmet_bath, occtype="virtual")
 
 
 class RPA_Test(TestCase):

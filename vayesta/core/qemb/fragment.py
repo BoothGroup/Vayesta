@@ -36,6 +36,7 @@ from vayesta.core.bath import BNO_Threshold
 from vayesta.core.bath import DMET_Bath
 from vayesta.core.bath import EwDMET_Bath
 from vayesta.core.bath import MP2_Bath
+from vayesta.core.bath import MP2_1h_Bath
 from vayesta.core.bath import Full_Bath
 from vayesta.core.bath import R2_Bath
 from vayesta.core.bath import RPA_Bath
@@ -903,6 +904,9 @@ class Fragment:
                     project_dmet_order=project_dmet_order,
                     project_dmet_mode=project_dmet_mode,
                 )
+            # MP2 bath natural orbitals from amplitudes with a single hole in the cluster
+            if btype == "mp2-1h":
+                return MP2_1h_Bath(self, dmet_bath=dmet, occtype=occtype)
             if btype == "rpa":
                 project_dmet_order = self._get_bath_option("project_dmet_order", occtype)
                 project_dmet_mode = self._get_bath_option("project_dmet_mode", occtype)
@@ -935,7 +939,7 @@ class Fragment:
             elif btype == "ewdmet":
                 order = self._get_bath_option("order", occtype)
                 c_bath, c_frozen = factory.get_bath(order)
-            elif btype in ["mp2", "rpa", "rpacorr"]:
+            elif btype in ["mp2", "mp2-1h", "rpa", "rpacorr"]:
                 threshold = self._get_bath_option("threshold", occtype)
                 truncation = self._get_bath_option("truncation", occtype)
                 bno_threshold = BNO_Threshold(truncation, threshold)

@@ -519,6 +519,115 @@ class MP2_BNO_Bath(BNO_Bath):
         return c_bno, n_bno, ecorr
 
 
+class MP2_1h_BNO_Bath(MP2_BNO_Bath):
+    """MP2 bath natural orbitals from amplitudes with a single hole in the cluster.
+
+    The standard MP2 bath (`MP2_BNO_Bath`) uses amplitudes with both holes in the occupied cluster space to construct
+    virtual BNOs ("2h"), and with both particles in the virtual cluster space to construct occupied BNOs ("2p").
+    Here, only one hole is restricted to the occupied cluster space (K), whereas the second hole (i,j) and both
+    particles (a,b,c) span the entire occupied and virtual space, respectively:
+
+        D(ij) = sum(Kab) 2 T(Ki,ab) T(Kj,ab) - T(Ki,ab) T(Kj,ba)
+        D(ab) = sum(Kjc) T(Kj,ac) T(Kj,bc) + T(Kj,ca) T(Kj,cb) - [T(Kj,ac) T(Kj,cb) + T(Kj,ca) T(Kj,bc)]/2
+
+    This corresponds to the local natural orbitals (LNOs) of Rolik and Kallay, J. Chem. Phys. 135, 104111 (2011), in the
+    form (`lno_type = ["1h", "1h"]`) used by Ye and Berkelbach, J. Chem. Theory Comput. 20, 8948 (2024). The density
+    matrices are normalized such that they agree with the ones of `MP2_BNO_Bath`, if the cluster contains all
+    occupied orbitals.
+
+    The amplitudes are evaluated with semicanonical orbitals for the occupied cluster space and canonical orbitals
+    otherwise. In contrast to `MP2_BNO_Bath`, their evaluation involves the full occupied and virtual space, and thus
+    scales with one power of the system size more.
+    """
+
+    def get_finite_bath_correction(self, c_active: np.ndarray, c_frozen: np.ndarray) -> float:
+        """Not implemented for this bath type."""
+        raise NotImplementedError("Finite-bath correction is not implemented for %s" % type(self).__name__)
+
+    def make_bno_coeff(self, eris: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray, None]:
+        """Construct MP2 bath natural orbital coefficients and occupation numbers.
+
+        Parameters
+        ----------
+        eris : (n(cluster occ), n(vir), n(occ), n(vir)) array, optional
+            Electron-repulsion integrals (Ka|jb), with K in the semicanonical occupied cluster orbitals, and j, a, b
+            in the canonical occupied and virtual orbitals of the full system. Default: None.
+
+        Returns
+        -------
+        c_bno : (n(AO), n(BNO)) array
+            Bath natural orbital coefficients.
+        n_bno : (n(BNO)) array
+            Bath natural orbital occupation numbers.
+        ecorr : None
+            The MP2 correlation energy is not calculated for this bath type.
+        """
+        t_init = timer()
+        if self.project_dmet_order != 0:
+            raise ValueError("%s does not support DMET projection" % type(self).__name__)
+        if self.c_buffer is not None:
+            raise ValueError("%s does not support buffer orbitals" % type(self).__name__)
+
+        dmet = self.dmet_bath
+        frag = self.fragment
+        fock = self.base.get_fock_for_bath()
+        # Semicanonical orbitals within the occupied cluster space and canonical orbitals for the full system:
+        c_loc, _, e_loc = frag.canonicalize_mo(dmet.c_cluster_occ, fock=fock, eigvals=True)
+        c_occ, r_occ, e_occ = frag.canonicalize_mo(dmet.c_cluster_occ, dmet.c_env_occ, fock=fock, eigvals=True)
+        c_vir, r_vir, e_vir = frag.canonicalize_mo(dmet.c_cluster_vir, dmet.c_env_vir, fock=fock, eigvals=True)
+        nloc, nocc, nvir = c_loc.shape[-1], c_occ.shape[-1], c_vir.shape[-1]
+
+        t0 = timer()
+        cderi = cderi_loc = cderi_neg = cderi_neg_loc = None
+        if eris is None:
+            if self.base.has_df:
+                r_loc = dot(c_occ.T, self.base.get_ovlp(), c_loc)
+                cderi, cderi_neg = self.base.get_cderi((c_occ, c_vir))
+                cderi_loc = einsum("Lia,ik->Lka", cderi, r_loc)
+                if cderi_neg is not None:
+                    cderi_neg_loc = einsum("Lia,ik->Lka", cderi_neg, r_loc)
+            else:
+                eris = self.base.get_eris_array((c_loc, c_vir, c_occ, c_vir))
+        self.log.timingv("Time for AO->MO transformation: %s", time_string(timer() - t0))
+
+        t0 = timer()
+        nenv = nocc if self.occtype == "occupied" else nvir
+        dm = np.zeros((nenv, nenv))
+        eia = e_occ[:, None] - e_vir[None, :]
+        blksize = max(int(1e9 / max(nocc * nvir * nvir * 8, 1)), 1)
+        for blk in brange(0, nloc, blksize):
+            if eris is not None:
+                gkjab = eris[blk].transpose(0, 2, 1, 3)
+            else:
+                gkjab = einsum("Lka,Ljb->kjab", cderi_loc[:, blk], cderi)
+                if cderi_neg is not None:
+                    gkjab -= einsum("Lka,Ljb->kjab", cderi_neg_loc[:, blk], cderi_neg)
+            ekjab = (e_loc[blk, None] - e_vir[None, :])[:, None, :, None] + eia[None, :, None, :]
+            t2 = gkjab / ekjab
+            if self.occtype == "occupied":
+                dm += 2 * einsum("kiab,kjab->ij", t2, t2) - einsum("kiab,kjba->ij", t2, t2)
+            else:
+                dmx = einsum("kjac,kjcb->ab", t2, t2)
+                dm += einsum("kjac,kjbc->ab", t2, t2) + einsum("kjca,kjcb->ab", t2, t2) - (dmx + dmx.T) / 2
+        t_amps = timer() - t0
+
+        # --- Undo canonicalization and diagonalize environment-environment block
+        dm = self._rotate_dm(dm, r_occ if self.occtype == "occupied" else r_vir)
+        dm = self._dm_take_env(dm)
+        t0 = timer()
+        r_bno, n_bno = self._diagonalize_dm(dm)
+        t_diag = timer() - t0
+        c_bno = np.dot(dmet.c_env_occ if self.occtype == "occupied" else dmet.c_env_vir, r_bno)
+        fix_orbital_sign(c_bno, inplace=True)
+
+        self.log.timing(
+            "Time MP2 bath:  amplitudes= %s  diagonal.= %s  total= %s",
+            *map(time_string, (t_amps, t_diag, (timer() - t_init))),
+        )
+
+        return c_bno, n_bno, None
+
+
 class UMP2_BNO_Bath(MP2_BNO_Bath, BNO_Bath_UHF):
     def _get_mo_energy(self, fock, actspace):
         c_act_a, c_act_b = actspace.c_active
