@@ -43,7 +43,7 @@ mf_sc.kernel()
 
 emb_sc = vayesta.ewf.EWF(mf_sc, bath_options=dict(threshold=1e-6))
 with emb_sc.iao_fragmentation() as f:
-    ncells = np.product(kmesh)
+    ncells = np.prod(kmesh)
     f.add_atomic_fragment(0, sym_factor=2 * ncells)
 emb_sc.kernel()
 

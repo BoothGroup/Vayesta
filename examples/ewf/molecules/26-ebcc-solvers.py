@@ -43,23 +43,17 @@ def get_emb_result(ansatz, bathtype="full"):
 
 e_ccsd = get_emb_result("CCSD", "full")
 e_CCSDT = get_emb_result("CCSDT", "dmet")
-e_ccsdtprime = get_emb_result("CCSDt'", "full")
-
-
-# CCSDt will set DMET orbitals as active space if no CAS is specified. To use a CAS, we must specify it explicitly.
+# CCSDt' will set DMET orbitals as active space if no CAS is specified. To use a CAS, we must specify it explicitly.
 
 # embfull = vayesta.ewf.EWF(mf, solver='ebcc', bath_options=dict(bathtype='full'), solver_options=dict(solve_lambda=False))
 # for ffull, fact in zip( embfull.loop(), emb.loop() ):
 #     f.set_cas(c_occ=ffull.cluster.c_active_occ, c_vir=ffull.cluster.c_active_vir)
 # emb.kernel()
-e_CCSDt_ = get_emb_result("CCSDt", "dmet")
-e_CCSDt = get_emb_result("CCSDt", "full")
+e_ccsdtprime = get_emb_result("CCSDt'", "full")
 
 print("E(HF)=                                           %+16.8f Ha" % mf.e_tot)
 print("E(CASCI)=                                        %+16.8f Ha" % casci.e_tot)
 print("E(CASSCF)=                                       %+16.8f Ha" % casscf.e_tot)
 print("E(CCSD, complete)=                               %+16.8f Ha" % e_ccsd)
 print("E(emb. CCSDT, DMET CAS)=                         %+16.8f Ha" % e_CCSDT)
-print("E(emb. CCSDt, DMET CAS)=                         %+16.8f Ha" % e_CCSDt_)
 print("E(emb. CCSDt', complete+DMET active space)=      %+16.8f Ha" % e_ccsdtprime)
-print("E(emb. CCSDt, complete+DMET active space)=       %+16.8f Ha" % e_CCSDt)

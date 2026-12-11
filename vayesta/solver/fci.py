@@ -1,3 +1,4 @@
+import copy
 import dataclasses
 
 import numpy as np
@@ -90,13 +91,17 @@ class FCI_Solver(ClusterSolver):
                 return
 
             self.log.info("Calculating cluster FCI moments %s" % str(nmom))
+            # Dyson takes the numbers of orbitals and electrons from the molecule of the solver, which has to be
+            # the one of the cluster instead of the full system
             mf_clus, frozen = self.hamil.to_pyscf_mf(allow_dummy_orbs=True, allow_df=True)
+            solver = copy.copy(self.solver)
+            solver.mol = mf_clus.mol
 
             with log_time(self.log.timing, "Time for hole moments: %s"):
-                expr = FCI.hole.from_fci(self.solver, heff, eris)
+                expr = FCI.hole.from_fci(solver, heff, eris)
                 self.hole_moments = expr.build_gf_moments(nmom[0])
-            with log_time(self.log.timing, "Time for hole moments: %s"):
-                expr = FCI.particle.from_fci(self.solver, heff, eris)
+            with log_time(self.log.timing, "Time for particle moments: %s"):
+                expr = FCI.particle.from_fci(solver, heff, eris)
                 self.particle_moments = expr.build_gf_moments(nmom[1])
 
 
