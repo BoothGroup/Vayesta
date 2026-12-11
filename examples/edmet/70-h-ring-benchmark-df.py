@@ -77,8 +77,8 @@ for d in np.arange(0.5, 3.0001, 0.25):
             f.add_atomic_fragment([i, i + 1])
     edmet_oneshot.kernel()
 
-    e_cc = mycc.e_tot if mycc.converged else np.NaN
-    e_dmet = dmet_diis.e_tot if dmet_diis.converged else np.NaN
+    e_cc = mycc.e_tot if mycc.converged else np.nan
+    e_dmet = dmet_diis.e_tot if dmet_diis.converged else np.nan
     print("E%-14s %+16.8f Ha" % ("(HF)=", mf.e_tot))
     print("E%-14s %+16.8f Ha" % ("(CCSD)=", e_cc))
     print("E%-14s %+16.8f Ha" % ("(FCI)=", myfci.e_tot))

@@ -19,7 +19,7 @@ mol.output = "pyscf_out.txt"
 mol.build()
 
 # Hartree-Fock
-mf = pyscf.pbc.scf.RHF(mol).density_fit()
+mf = pyscf.pbc.scf.RHF(mol).density_fit(auxbasis="def2-svp-ri")
 mf.kernel()
 
 # Reference full system CCSD:

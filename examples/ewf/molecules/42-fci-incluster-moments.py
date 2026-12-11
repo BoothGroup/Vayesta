@@ -30,5 +30,5 @@ cc.kernel()
 
 print("E(HF)=            %+16.8f Ha" % mf.e_tot)
 print("E(CCSD)=          %+16.8f Ha" % cc.e_tot)
-print("E(Emb. CCSD)[WF]= %+16.8f Ha" % emb.e_tot)
-print("E(Emb. CCSD)[DM]= %+16.8f Ha" % emb.get_dm_energy())
+print("E(Emb. FCI)[WF]=  %+16.8f Ha" % emb.e_tot)
+print("E(Emb. FCI)[DM]=  %+16.8f Ha" % emb.get_dm_energy())

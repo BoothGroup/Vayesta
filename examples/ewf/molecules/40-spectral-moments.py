@@ -1,80 +1,47 @@
+import numpy as np
 import pyscf
 import pyscf.gto
 import pyscf.scf
-import pyscf.cc
 import vayesta
 import vayesta.ewf
-import vayesta.misc.molecules
-import numpy as np
+from dyson.expressions import CCSD
 
 
 mol = pyscf.gto.Mole()
-# mol.atom = """
-# H  0.0000   0.0000   0.0000
-# H  0.0000   0.0000   0.7444
-# """
-
 mol.atom = """
 O  0.0000   0.0000   0.1173
 H  0.0000   0.7572  -0.4692
 H  0.0000  -0.7572  -0.4692
 """
-
-mol.atom = vayesta.misc.molecules.alkane(4)
-print(mol.atom)
 mol.basis = "sto-6g"
-mol.output = "pyscf.out"
+mol.output = "pyscf.txt"
 mol.build()
 
 # Hartree-Fock
 mf = pyscf.scf.RHF(mol)
 mf.kernel()
 
-niter = (5, 0)
+# Number of hole and particle moments of the Green's function
+nmom = (4, 4)
 
-# Embedded CCSD
-emb = vayesta.ewf.EWF(mf, bath_options=dict(threshold=-1), solver_options=dict(solve_lambda=True))
-emb.opts.nmoments = 2 * niter[0] + 2
-
-with emb.iao_fragmentation() as f:
-    n = len(mol.atom)
-    f.add_atomic_fragment([0, 1, 2, 3])
-    for i in range(4, n - 4, 3):
-        f.add_atomic_fragment([i, i + 1, i + 2])
-    f.add_atomic_fragment([n - 1, n - 2, n - 3, n - 4])
-
-
+# Embedded CCSD with complete bath
+# The option n_moments calculates the spectral moments of each cluster (requires dyson)
+emb = vayesta.ewf.EWF(mf, bath_options=dict(bathtype="full"), solver_options=dict(n_moments=nmom))
 emb.kernel()
 
-# Reference full system CCSD:
-cc = pyscf.cc.CCSD(mf)
-cc.kernel()
-cc.solve_lambda()
+# Reference full system CCSD moments:
+th = CCSD.hole.from_mf(mf).build_gf_moments(nmom[0])
+tp = CCSD.particle.from_mf(mf).build_gf_moments(nmom[1])
 
-gfcc = pyscf.cc.gfccsd.GFCCSD(cc, niter=niter)
-gfcc.kernel()
-ip = gfcc.ipgfccsd(nroots=1)[0]
-
-
-th = gfcc.build_hole_moments()
-print(len(th))
-# tp = gfcc.build_part_moments()
-
-moms = vayesta.ewf.moments.make_ccsdgf_moms(emb)
-
-print(th)
-print(moms[0])
-
-for i in range(len(th)):
-    th[i] = (th[i] + th[i].T) / 2
-    moms[0][i] = (moms[0][i] + moms[0][i].T) / 2
-
-for i in range(len(th)):
-    mask = np.abs(th[i]) > 1e-10
-    print(
-        "%d mom: norm = %e    maxerr = %e" % (i, np.linalg.norm(th[i] - moms[0][i]), (np.abs(th[i] - moms[0][i])).max())
-    )
-
-
-mask = np.abs(th) > 1e-10
-print(np.abs(th - moms[0]))
+# With a complete bath, each cluster spans the full system. The moments of each cluster,
+# transformed from the cluster basis to the MO basis, then agree with the full system moments.
+for x in emb.fragments:
+    th_x, tp_x = x.results.moms
+    cx = x.get_overlap("mo|cluster")
+    th_x = np.einsum("pP,qQ,nPQ->npq", cx, cx, th_x)
+    tp_x = np.einsum("pP,qQ,nPQ->npq", cx, cx, tp_x)
+    print("Fragment %s:" % x.name)
+    for n in range(nmom[0]):
+        print("  Hole moment %d:     max. error = %.2e" % (n, abs(th_x[n] - th[n]).max()))
+    for n in range(nmom[1]):
+        print("  Particle moment %d: max. error = %.2e" % (n, abs(tp_x[n] - tp[n]).max()))

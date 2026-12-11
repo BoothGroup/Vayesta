@@ -21,7 +21,7 @@ cell.build()
 cell = pyscf.pbc.tools.super_cell(cell, [2, 2, 2])
 
 # Hartree-Fock
-mf = pyscf.pbc.scf.UHF(cell).density_fit()
+mf = pyscf.pbc.scf.UHF(cell).density_fit(auxbasis="def2-svp-ri")
 mf.kernel()
 
 # Reference full system CCSD:

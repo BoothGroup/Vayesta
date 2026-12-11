@@ -4,7 +4,7 @@ import unittest
 
 import vayesta
 from vayesta import edmet
-from vayesta.tests.common import TestCase
+from vayesta.tests.common import TestCase, assert_allclose
 from vayesta.tests import testsystems
 
 
@@ -110,6 +110,30 @@ class MolecularDFEDMETTest(TestCase):
         uemb.kernel()
 
         self._test_energy(uemb, known_values)
+
+
+@pytest.mark.parametrize(
+    ("bosonic_interaction", "e_tot"),
+    [("qba", -3.260236920578725), ("qba_bos_ex", -3.258586170331988)],
+    ids=["qba", "qba_bos_ex"],
+)
+def test_h6_sto6g_projected_bosons(bosonic_interaction, e_tot):
+    """Bosons from the projection of the Hamiltonian, instead of the RPA couplings."""
+    emb = edmet.EDMET(
+        testsystems.h6_sto6g_df.rhf(),
+        solver="FCI",
+        solver_options={"max_boson_occ": 1, "conv_tol": 1e-14},
+        conv_tol=1e-9,
+        bosonic_interaction=bosonic_interaction,
+        oneshot=True,
+        make_dd_moments=False,
+    )
+    with emb.iao_fragmentation() as f:
+        f.add_atomic_fragment([0, 1])
+        f.add_atomic_fragment([2, 3])
+        f.add_atomic_fragment([4, 5])
+    emb.kernel()
+    assert_allclose(emb.e_tot, e_tot)
 
 
 if __name__ == "__main__":

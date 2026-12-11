@@ -623,11 +623,9 @@ class EDMETFragment(DMETFragment):
         couplings_aa = fcouplings_aa + ccouplings_aa
         couplings_bb = fcouplings_bb + ccouplings_bb
 
+        # Number of occupied orbitals (restricted) or of occupied alpha and beta orbitals (unrestricted)
         nelec = self.cluster.nocc_active
-        if not isinstance(nelec, int):
-            nelec = sum(nelec)
-        else:
-            nelec *= 2
+        nelec = 2 * nelec if np.ndim(nelec) == 0 else sum(nelec)
         shift = -einsum("npp->n", couplings_aa[:, :noa, :noa]) - einsum("npp->n", couplings_bb[:, :nob, :nob])
 
         bos_nonconserv += shift

@@ -40,7 +40,7 @@ dm1_cc = cc.make_rdm1(ao_repr=True)
 
 print("E(HF)=        %+16.8f Ha" % kmf.e_tot)
 print("E(Emb. CCSD)= %+16.8f Ha" % emb.e_tot)
-print("E(CCSD)=      %+16.8f Ha" % (cc.e_tot / np.product(kmesh)))
+print("E(CCSD)=      %+16.8f Ha" % (cc.e_tot / np.prod(kmesh)))
 
 print("Error DM1= %.3e" % np.linalg.norm(dm1_demo - dm1_cc))
 print("Error DM1= %.3e" % np.linalg.norm(dm1_emb - dm1_cc))
