@@ -1,4 +1,5 @@
 import functools
+import vayesta
 from vayesta.core import vlog
 import pyscf
 import pyscf.df
@@ -13,6 +14,7 @@ def scf_with_mpi(mpi, mf, mpi_rank=0, log=None):
     if not mpi:
         return mf
 
+    vayesta._ensure_setup()
     kernel_orig = mf.kernel
     log = log or mpi.log or vlog.getLogger(__name__)
 
@@ -56,6 +58,7 @@ def scf_with_mpi(mpi, mf, mpi_rank=0, log=None):
 
 
 def gdf_with_mpi(mpi, df, mpi_rank=0, log=None):
+    vayesta._ensure_setup()
     log = log or mpi.log or vlog.getLogger(__name__)
 
     if not isinstance(df._cderi_to_save, str):

@@ -76,6 +76,15 @@ class TestMolecule:
         return uhf
 
     @cache
+    def rohf(self):
+        rohf = pyscf.scf.ROHF(self.mol)
+        rohf.conv_tol = 1e-10
+        rohf.conv_tol_grad = 1e-8
+        rohf.kernel()
+        assert rohf.converged
+        return rohf
+
+    @cache
     def uhf_stable(self):
         # Get uhf solution, and copy to avoid changing attributes.
         uhf = copy.copy(self.uhf())

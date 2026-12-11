@@ -17,6 +17,32 @@ from vayesta.mpi import init_mpi
 __version__ = "1.0.1"
 
 
+def _future_warning(message: str) -> None:
+    """Emit a `FutureWarning` for the code that calls Vayesta.
+
+    The warning is attributed to the first frame outside of the Vayesta package (e.g. to the line of the script which
+    creates the embedding object), independent of the number of Vayesta frames in between.
+
+    Parameters
+    ----------
+    message : str
+        Message of the warning.
+    """
+    package = os.path.join(os.path.dirname(__file__), "")
+    # As in warnings.warn, level 1 is this function and the frames of the import system are not counted. If all
+    # frames are in Vayesta, the level is the one of the outermost frame.
+    stacklevel = 0
+    frame = sys._getframe()
+    while frame is not None:
+        filename = frame.f_code.co_filename
+        if not ("importlib" in filename and "_bootstrap" in filename):
+            stacklevel += 1
+            if not filename.startswith(package):
+                break
+        frame = frame.f_back
+    warnings.warn(message, FutureWarning, stacklevel=stacklevel)
+
+
 def _mpi_option() -> bool | None:
     """Whether to use MPI, from the environment variable ``VAYESTA_MPI`` or the deprecated command line options.
 
@@ -31,17 +57,19 @@ def _mpi_option() -> bool | None:
     ValueError
         If ``VAYESTA_MPI`` is set to a value other than 0 or 1.
     """
+    # Parsed separately from the options for the output, which are reported when the output is set up
     try:
-        option = cmdargs.parse_cmd_args().get("mpi")
-    except argparse.ArgumentError:
-        # Reported when the output is set up
+        option = cmdargs.parse_mpi_option()
+    except argparse.ArgumentError as e:
+        _future_warning(
+            "Ignoring the command line options --mpi and --no-mpi, since they could not be parsed (%s). They are "
+            "deprecated and will be removed in a future release; set the environment variable VAYESTA_MPI instead." % e
+        )
         option = None
     if option is not None:
-        warnings.warn(
+        _future_warning(
             "The command line options --mpi and --no-mpi are deprecated and will be removed in a future release. "
-            "Set the environment variable VAYESTA_MPI=%d instead." % option,
-            FutureWarning,
-            stacklevel=3,
+            "Set the environment variable VAYESTA_MPI=%d instead." % option
         )
         return option
     value = os.environ.get("VAYESTA_MPI", "")
@@ -144,12 +172,12 @@ _is_setup = False
 
 
 def setup(
-    log_level: int = logging.INFO,
-    logfile: str | Literal[False] = "vlog.txt",
-    errfile: str | Literal[False] = "verr.txt",
-    errfile_level: int = logging.WARNING,
-    quiet: bool = False,
-    output_dir: str | os.PathLike[str] = ".",
+    log_level: int | None = None,
+    logfile: str | Literal[False] | None = None,
+    errfile: str | Literal[False] | None = None,
+    errfile_level: int | None = None,
+    quiet: bool | None = None,
+    output_dir: str | os.PathLike[str] | None = None,
     log_info: bool = True,
 ) -> None:
     """Set up the output of Vayesta, i.e. the handlers of the Vayesta logger.
@@ -157,6 +185,8 @@ def setup(
     If this is not called, the default output is set up when the first embedding object (or another object of
     Vayesta that logs, e.g. of the RPA classes) is created. Calling it again replaces the handlers added by the
     previous call.
+
+    Arguments that are None take their default value, as if they were not given. The command line is not used.
 
     Parameters
     ----------
@@ -179,12 +209,12 @@ def setup(
     """
     global _is_setup
     _setup_handlers(
-        log_level=log_level,
-        logfile=logfile,
-        errfile=errfile,
-        errfile_level=errfile_level,
-        quiet=quiet,
-        output_dir=output_dir,
+        log_level=logging.INFO if log_level is None else log_level,
+        logfile="vlog.txt" if logfile is None else logfile,
+        errfile="verr.txt" if errfile is None else errfile,
+        errfile_level=logging.WARNING if errfile_level is None else errfile_level,
+        quiet=False if quiet is None else quiet,
+        output_dir="." if output_dir is None else output_dir,
     )
     _is_setup = True
     if log_info:
@@ -202,27 +232,26 @@ def _ensure_setup() -> None:
     """
     if _is_setup:
         return
+    message = None
     try:
         options = cmdargs.parse_cmd_args()
     except argparse.ArgumentError as e:
-        warnings.warn(
-            "Ignoring Vayesta's command line options, since they could not be parsed (%s). The command line options "
-            "are deprecated and will be removed in a future release; call vayesta.setup() to set up the output." % e,
-            FutureWarning,
-            stacklevel=3,
-        )
         options = {}
-    # Reported on import
-    options.pop("mpi", None)
-    if options:
-        kwargs = ", ".join("%s=%r" % item for item in options.items())
-        warnings.warn(
-            "Vayesta's command line options are deprecated and will be removed in a future release. "
-            "Call vayesta.setup(%s) in the script instead." % kwargs,
-            FutureWarning,
-            stacklevel=3,
+        message = (
+            "Ignoring Vayesta's command line options, since they could not be parsed (%s). The command line options "
+            "are deprecated and will be removed in a future release; call vayesta.setup() to set up the output." % e
         )
+    else:
+        if options:
+            kwargs = ", ".join("%s=%r" % item for item in options.items())
+            message = (
+                "Vayesta's command line options are deprecated and will be removed in a future release. "
+                "Call vayesta.setup(%s) in the script instead." % kwargs
+            )
+    # Set up the output before warning, such that it is also set up if the warning is raised as an exception
     setup(**options)
+    if message is not None:
+        _future_warning(message)
 
 
 def _setup_handlers(
