@@ -1,6 +1,7 @@
 import logging
 
 import vayesta
+from vayesta.tests.common import run_python
 
 
 def test_standard_log_levels_unchanged():
@@ -49,3 +50,29 @@ def test_deprecated_logged_once_as_warning():
 def test_get_git_hash_without_git(monkeypatch, tmp_path):
     monkeypatch.setenv("PATH", str(tmp_path))
     assert vayesta.get_git_hash(str(tmp_path)) == "<Not Found>"
+
+
+def test_import_sets_up_no_output(tmp_path):
+    """Importing Vayesta adds no handlers and creates no files, also when Vayesta's command line options are given."""
+    code = (
+        "import vayesta\n"
+        "assert not vayesta._is_setup\n"
+        "assert vayesta._handlers == []\n"
+        "vayesta.log.warning('warning before setup')\n"
+    )
+    result = run_python(["-c", code, "--log", "job", "-o", "out"], cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == ""
+    assert "warning before setup" not in result.stderr
+    assert "Vayesta" not in result.stderr
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_import_with_mpi_option(tmp_path):
+    """--no-mpi is applied and reported for the importing line, also with an invalid option for the output."""
+    script = tmp_path / "job.py"
+    script.write_text("\nimport vayesta.ewf\nassert not vayesta.mpi\nassert not vayesta._is_setup\n")
+    result = run_python([str(script), "--no-mpi", "--log-level", "debug"], cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert "job.py:2: FutureWarning: The command line options --mpi and --no-mpi are deprecated" in result.stderr
+    assert "VAYESTA_MPI=0" in result.stderr

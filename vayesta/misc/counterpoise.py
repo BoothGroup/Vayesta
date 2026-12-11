@@ -1,3 +1,4 @@
+import vayesta
 from vayesta.core import vlog
 
 import numpy as np
@@ -56,6 +57,7 @@ def make_cp_mol(mol, atom, rmax, nimages=1, unit="A", **kwargs):
         Mole or Cell object with periodic boundary conditions removed
         and with ghost atoms added depending on `rmax` and `nimages`.
     """
+    vayesta._ensure_setup()
     # Add physical atom
     atoms = [(mol.atom_symbol(atom), mol.atom_coord(atom, unit="ANG"))]
     log.debugv("Counterpoise: adding atom %6s at %8.5f %8.5f %8.5f A", atoms[0][0], *(atoms[0][1]))

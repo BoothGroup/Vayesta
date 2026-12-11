@@ -1,6 +1,7 @@
 """Straightforward N^6 implementation for dRPA in a basis set, based upon the standard Hermitian reformulation
 used in TDHF approaches."""
 
+import vayesta
 from vayesta.core import vlog
 from timeit import default_timer as timer
 
@@ -19,6 +20,7 @@ class ssRPA:
     """
 
     def __init__(self, mf, log=None, ov_rot=None):
+        vayesta._ensure_setup()
         self.mf = mf
         self.log = log or vlog.getLogger(__name__)
         self.ov_rot = ov_rot

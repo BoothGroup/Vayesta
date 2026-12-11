@@ -67,6 +67,7 @@ class CubeFile:
                 EXPERIMENTAL FEATURE - NOT FULLY TESTED.
         """
 
+        vayesta._ensure_setup()
         self.cell = cell
         self.filename = filename
         # Make user aware of different behavior of resolution, compared to pyscf.tools.cubegen

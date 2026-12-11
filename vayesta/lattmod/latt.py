@@ -9,6 +9,7 @@ import pyscf.scf
 import pyscf.lib
 from pyscf.lib.parameters import BOHR
 
+import vayesta
 from vayesta.core.util import einsum
 
 log = vlog.getLogger(__name__)
@@ -38,6 +39,7 @@ class LatticeMole(pyscf.pbc.gto.Cell):
         order:
             Ordering of lattice sites.
         """
+        vayesta._ensure_setup()
         super().__init__(verbose=verbose, output=output)
         self.nsite = nsite
         if nelectron is None:
@@ -359,6 +361,7 @@ class HubbardDF:
 
 class LatticeSCF:
     def __init__(self, mol, *args, **kwargs):
+        vayesta._ensure_setup()
         super().__init__(mol, *args, **kwargs)
         if self.mol.incore_anyway:
             self._eri = mol.get_eri()

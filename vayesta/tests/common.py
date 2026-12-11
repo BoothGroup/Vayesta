@@ -1,4 +1,9 @@
+import os
+import subprocess
+import sys
 import unittest
+from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -21,6 +26,27 @@ class temporary_seed:
 
     def __exit__(self, *args):
         np.random.set_state(self.state)
+
+
+def run_python(args: Sequence[str], cwd: str | os.PathLike[str]) -> subprocess.CompletedProcess[str]:
+    """Run Python in a new process, which imports the same Vayesta as the tests.
+
+    Parameters
+    ----------
+    args : sequence of str
+        Command line arguments of the Python interpreter, e.g. the path of a script and its arguments.
+    cwd : str or os.PathLike
+        Working directory of the process.
+
+    Returns
+    -------
+    result : subprocess.CompletedProcess
+        Result of the process, with the return code and the captured stdout and stderr as text.
+    """
+    pythonpath = [str(Path(__file__).parents[2]), os.environ.get("PYTHONPATH", "")]
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, pythonpath))}
+    env.pop("VAYESTA_MPI", None)
+    return subprocess.run([sys.executable, *args], cwd=cwd, env=env, capture_output=True, text=True)
 
 
 def assert_allclose(
