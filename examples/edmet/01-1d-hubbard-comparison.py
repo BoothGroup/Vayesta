@@ -33,7 +33,7 @@ def gen_comparison(hubbard_u, nimp=2):
         # Add fragments which are translationally symmetric to f - the results of the fragment f
         # fill be automatically copied.
         dmet.kernel()
-        symfrags = frag.make_tsymmetric_fragments(tvecs=[nsite // nimp, 1, 1])
+        symfrags = frag.add_tsymmetric_fragments(tvecs=[nsite // nimp, 1, 1])
         res_dmet += [sum(dmet.fragments[0].get_dmet_energy_contrib()) / nimp]
 
         edmet = vayesta.edmet.EDMET(
@@ -43,7 +43,7 @@ def gen_comparison(hubbard_u, nimp=2):
             frag = f.add_atomic_fragment(list(range(nimp)))
         # Add fragments which are translationally symmetric to f - the results of the fragment f
         # fill be automatically copied.
-        symfrags = frag.make_tsymmetric_fragments(tvecs=[nsite // nimp, 1, 1])
+        symfrags = frag.add_tsymmetric_fragments(tvecs=[nsite // nimp, 1, 1])
         edmet.kernel()
         res_edmet += [sum(edmet.fragments[0].get_edmet_energy_contrib()) / nimp]
 
