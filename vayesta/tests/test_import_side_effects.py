@@ -1,10 +1,7 @@
 import logging
-import os
-import subprocess
-import sys
-from pathlib import Path
 
 import vayesta
+from vayesta.tests.common import run_python
 
 
 def test_standard_log_levels_unchanged():
@@ -53,14 +50,6 @@ def test_deprecated_logged_once_as_warning():
 def test_get_git_hash_without_git(monkeypatch, tmp_path):
     monkeypatch.setenv("PATH", str(tmp_path))
     assert vayesta.get_git_hash(str(tmp_path)) == "<Not Found>"
-
-
-def run_python(args, cwd):
-    """Run Python in a new process, which imports the same Vayesta as the tests."""
-    pythonpath = [str(Path(vayesta.__file__).parent.parent), os.environ.get("PYTHONPATH", "")]
-    env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, pythonpath))}
-    env.pop("VAYESTA_MPI", None)
-    return subprocess.run([sys.executable, *args], cwd=cwd, env=env, capture_output=True, text=True)
 
 
 def test_import_sets_up_no_output(tmp_path):
