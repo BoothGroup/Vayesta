@@ -112,7 +112,8 @@ class DMETFragment(Fragment):
         nocc = self.cluster.c_active_occ.shape[1]
         occ = np.s_[:nocc]
         # Calculate the effective onebody interaction within the cluster.
-        f_act = np.linalg.multi_dot((c_act.T, self.mf.get_fock(), c_act))
+        # Use the cached Fock matrix of the embedding object: `self.mf.get_fock()` would rebuild J and K.
+        f_act = np.linalg.multi_dot((c_act.T, self.base.get_fock(), c_act))
         v_act = 2 * np.einsum("iipq->pq", eris[occ, occ]) - np.einsum("iqpi->pq", eris[occ, :, :, occ])
         h_eff = f_act - v_act
         h_bare = np.linalg.multi_dot((c_act.T, self.base.get_hcore(), c_act))

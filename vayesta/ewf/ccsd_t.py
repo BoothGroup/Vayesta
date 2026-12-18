@@ -35,7 +35,8 @@ def calc_fragment_rccsd_t_energy(fragment, t1=None, t2=None, eris=None, project=
     nvir, nocc = t1T.shape
 
     if t2 is None:
-        t2T = fragment.results.wf.as_ccsd().t2.transpose(2, 3, 0, 1)
+        t2 = fragment.results.wf.as_ccsd().t2
+    t2T = t2.transpose(2, 3, 0, 1)
 
     fvo = fragment.hamil.get_fock(with_exxdiv=True)[nocc:, :nocc]
 
