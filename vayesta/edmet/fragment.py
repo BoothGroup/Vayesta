@@ -780,10 +780,10 @@ class EDMETFragment(DMETFragment):
             self.delta = efb
         else:
             efb = 0.5 * (
-                np.einsum("pr,npq,rqn", p_imp[0], couplings[0], dm_eb[0])
-                + np.einsum("qr,npq,prn", p_imp[0], couplings[0], dm_eb[0])
-                + np.einsum("pr,npq,rqn", p_imp[1], couplings[1], dm_eb[1])
-                + np.einsum("qr,npq,prn", p_imp[1], couplings[1], dm_eb[1])
+                einsum("pr,npq,rqn", p_imp[0], couplings[0], dm_eb[0])
+                + einsum("qr,npq,prn", p_imp[0], couplings[0], dm_eb[0])
+                + einsum("pr,npq,rqn", p_imp[1], couplings[1], dm_eb[1])
+                + einsum("qr,npq,prn", p_imp[1], couplings[1], dm_eb[1])
             )
         return e1, e2, efb
 

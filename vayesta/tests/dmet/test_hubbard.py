@@ -9,6 +9,9 @@ from vayesta.tests import testsystems
 class HubbardDMETTests(TestCase):
     PLACES_ENERGY = 6
     CONV_TOL = 1e-8
+    # The reference energies of the tests with max_elec_err=MAX_ELEC_ERR are converged in the electron number; with
+    # the default max_elec_err, the energy depends on the step at which the chemical potential search stops.
+    MAX_ELEC_ERR = 1e-8
 
     @classmethod
     def setUpClass(cls):
@@ -82,6 +85,7 @@ class HubbardDMETTests(TestCase):
             solver="FCI",
             charge_consistent=False,
             conv_tol=self.CONV_TOL,
+            max_elec_err=self.MAX_ELEC_ERR,
             maxiter=50,
             solver_options={"conv_tol": 1e-12},
         )
@@ -90,7 +94,7 @@ class HubbardDMETTests(TestCase):
             frag.add_tsymmetric_fragments(tvecs=[6, 6, 1])
         emb.kernel()
 
-        known_values = {"e_tot": -41.040841420346695}
+        known_values = {"e_tot": -41.0410634492}
 
         self._test_converged(emb)
         self._test_energy(emb, known_values)
@@ -102,6 +106,7 @@ class HubbardDMETTests(TestCase):
             solver="FCI",
             charge_consistent=False,
             conv_tol=self.CONV_TOL,
+            max_elec_err=self.MAX_ELEC_ERR,
             maxiter=100,
             solver_options={"conv_tol": 1e-12},
         )
@@ -110,7 +115,7 @@ class HubbardDMETTests(TestCase):
             frag.add_tsymmetric_fragments(tvecs=[4, 4, 1])
         emb.kernel()
 
-        known_values = {"e_tot": -85.02643076273672}
+        known_values = {"e_tot": -85.0272870803}
 
         self._test_converged(emb)
         self._test_energy(emb, known_values)

@@ -13,6 +13,10 @@ from vayesta.dmet.sdp_sc import perform_SDP_fit
 from vayesta.dmet.updates import MixUpdate, DIISUpdate
 
 
+class _ChempotFound(Exception):
+    """Raised to stop the root search for the chemical potential, once the electron number is within the tolerance."""
+
+
 @dataclasses.dataclass
 class Options(Embedding.Options):
     """Options for DMET calculations."""
@@ -231,17 +235,48 @@ class DMET(Embedding):
         new_cpt, new_err = try_electron_err(cpt - np.sign(err) * 0.1)
         ntry = 0
         while new_err is None or err * new_err > 0:  # No bracket, if errors have same sign.
+            if new_err is not None and abs(new_err) <= tol:
+                self.log.info("Converged chemical potential: %6.4e", new_cpt)
+                return new_cpt
             if ntry == maxtry:
                 raise RuntimeError("Could not find chemical potential bracket in %d attempts." % maxtry)
             new_cpt, new_err = try_electron_err(cpt + (new_cpt - cpt) * 2)
             ntry += 1
         # If we've got to here we've found a bracket.
+        if abs(new_err) <= tol:
+            self.log.info("Converged chemical potential: %6.4e", new_cpt)
+            return new_cpt
+        # The xtol of brentq bounds the change of the chemical potential, not the electron number error; stop the
+        # search once the error is within the tolerance instead. The fragments hold the results of the last
+        # evaluated chemical potential, and the errors at the ends of the bracket are known already.
+        known_errs = {cpt: err, new_cpt: new_err}
+        last_cpt = new_cpt
+
+        def electron_err_search(trial_cpt: float) -> float:
+            nonlocal last_cpt
+            if trial_cpt in known_errs:
+                return known_errs[trial_cpt]
+            trial_err = known_errs[trial_cpt] = electron_err(trial_cpt)
+            last_cpt = trial_cpt
+            if abs(trial_err) <= tol:
+                raise _ChempotFound
+            return trial_err
+
         lo, hi = sorted([cpt, new_cpt])
-        cpt, res = scipy.optimize.brentq(electron_err, a=lo, b=hi, full_output=True, xtol=tol)
+        try:
+            cpt = scipy.optimize.brentq(electron_err_search, a=lo, b=hi)
+        except _ChempotFound:
+            cpt = last_cpt
+        else:
+            # Make sure that the fragments hold the results of the final chemical potential:
+            final_err = known_errs[cpt] if cpt == last_cpt else electron_err(cpt)
+            self.log.warning(
+                "Chemical potential converged to %6.4e, but the electron number error %.3e is above the tolerance %.3e.",
+                cpt,
+                final_err,
+                tol,
+            )
         self.log.info("Converged chemical potential: %6.4e", cpt)
-        # Recalculate to ensure all fragments have up-to-date info. Brentq strangely seems to do an extra
-        # calculation at the end...
-        electron_err(cpt)
         return cpt
 
     def calc_electron_number_defect(self, chempot, nelec_target, parent_fragments, nsym, construct_bath=True):
