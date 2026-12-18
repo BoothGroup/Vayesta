@@ -13,6 +13,9 @@ FCI_SOLVER_OPTS = dict(davidson_only=False, init_guess="mf")
 class MoleculeTest(TestCase):
     PLACES_ENERGY = 7
     CONV_TOL = 1e-9
+    # The reference energies of the tests with max_elec_err=MAX_ELEC_ERR are converged in the electron number; with
+    # the default max_elec_err, the energy depends on the step at which the chemical potential search stops.
+    MAX_ELEC_ERR = 1e-8
 
     @classmethod
     def setUpClass(cls):
@@ -43,6 +46,7 @@ class MoleculeTest(TestCase):
             charge_consistent=True,
             bath_options=dict(bathtype="dmet"),
             conv_tol=self.CONV_TOL,
+            max_elec_err=self.MAX_ELEC_ERR,
             solver_options=FCI_SOLVER_OPTS,
         )
         with emb.iao_fragmentation() as f:
@@ -51,7 +55,7 @@ class MoleculeTest(TestCase):
             f.add_atomic_fragment([4, 5])
         emb.kernel()
 
-        known_values = {"e_tot": -3.259355757394294}
+        known_values = {"e_tot": -3.2591609682}
 
         self._test_converged(emb)
         self._test_energy(emb, known_values)
@@ -64,6 +68,7 @@ class MoleculeTest(TestCase):
             charge_consistent=False,
             bath_options=dict(bathtype="dmet"),
             conv_tol=self.CONV_TOL,
+            max_elec_err=self.MAX_ELEC_ERR,
             solver_options=FCI_SOLVER_OPTS,
         )
         with emb.iao_fragmentation() as f:
@@ -72,7 +77,7 @@ class MoleculeTest(TestCase):
             f.add_atomic_fragment([4, 5])
         emb.kernel()
 
-        known_values = {"e_tot": -3.2593557575050305}
+        known_values = {"e_tot": -3.2591609684}
 
         self._test_converged(emb)
         self._test_energy(emb, known_values)
@@ -85,6 +90,7 @@ class MoleculeTest(TestCase):
             charge_consistent=False,
             bath_options=dict(bathtype="dmet"),
             conv_tol=self.CONV_TOL,
+            max_elec_err=self.MAX_ELEC_ERR,
         )
         with emb.iao_fragmentation() as f:
             f.add_atomic_fragment([0, 1])
@@ -92,7 +98,7 @@ class MoleculeTest(TestCase):
             f.add_atomic_fragment([4, 5])
         emb.kernel()
 
-        known_values = {"e_tot": -3.2593387676678667}
+        known_values = {"e_tot": -3.2591503415}
 
         self._test_converged(emb)
         self._test_energy(emb, known_values)

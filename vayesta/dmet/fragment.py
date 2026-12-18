@@ -7,7 +7,7 @@ from vayesta.core.qemb import Fragment
 from vayesta.core.bath import BNO_Threshold
 
 from vayesta.core import ao2mo
-from vayesta.core.util import dot, log_time
+from vayesta.core.util import dot, einsum, log_time
 
 
 # We might want to move the useful things from here into core, since they seem pretty general.
@@ -118,7 +118,7 @@ class DMETFragment(Fragment):
         h_bare = np.linalg.multi_dot((c_act.T, self.base.get_hcore(), c_act))
 
         e1 = 0.5 * dot(P_imp, h_bare + h_eff, self.results.dm1).trace()
-        e2 = 0.5 * np.einsum("pt,tqrs,pqrs->", P_imp, eris, self.results.dm2)
+        e2 = 0.5 * einsum("pt,tqrs,pqrs->", P_imp, eris, self.results.dm2)
         # Code to generate the HF energy contribution for testing purposes.
         # mf_dm1 = np.linalg.multi_dot((c_act.T, self.base.get_ovlp(), self.mf.make_rdm1(),\
         #                               self.base.get_ovlp(), c_act))
