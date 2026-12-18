@@ -315,7 +315,8 @@ class Fragment(BaseFragment):
         if self.opts.calc_e_dm_corr:
             results.e_corr_dm2cumulant = self.make_fragment_dm2cumulant_energy(hamil=self.hamil)
         if self.base.opts.calc_e_ccsd_t_corr:
-            results.e_corr_ccsd_t = calc_fragment_ccsd_t_energy(self, wf.t1, wf.t2)
+            ccsd_wf = wf.as_ccsd()
+            results.e_corr_ccsd_t = calc_fragment_ccsd_t_energy(self, t1=ccsd_wf.t1, t2=ccsd_wf.t2)
 
         return results
 

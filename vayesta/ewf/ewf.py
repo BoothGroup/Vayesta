@@ -363,7 +363,10 @@ class EWF(Embedding):
         return e_ccsd_t / self.ncells
 
     def get_dm_corr_energy(self, dm1="global-wf", dm2="projected-lambda", t_as_lambda=None, with_exxdiv=None):
-        e1 = self.get_dm_corr_energy_e1(dm1=dm1, t_as_lambda=None, with_exxdiv=None)
+        # Resolve the default once, so that the 1-DM and 2-DM parts use the same amplitudes in place of Lambda:
+        if t_as_lambda is None:
+            t_as_lambda = self.opts.t_as_lambda
+        e1 = self.get_dm_corr_energy_e1(dm1=dm1, t_as_lambda=t_as_lambda, with_exxdiv=with_exxdiv)
         e2 = self.get_dm_corr_energy_e2(dm2=dm2, t_as_lambda=t_as_lambda)
         e_corr = e1 + e2
         self.log.debug("Ecorr(1)= %s  Ecorr(2)= %s  Ecorr= %s", *map(energy_string, (e1, e2, e_corr)))
