@@ -14,6 +14,7 @@ def test_fragment_energy_uses_cached_fock(monkeypatch: pytest.MonkeyPatch) -> No
         charge_consistent=True,
         bath_options=dict(bathtype="dmet"),
         conv_tol=1e-9,
+        max_elec_err=1e-8,
         solver_options=dict(davidson_only=False, init_guess="mf"),
     )
     with emb.iao_fragmentation() as f:
@@ -28,7 +29,7 @@ def test_fragment_energy_uses_cached_fock(monkeypatch: pytest.MonkeyPatch) -> No
     emb.kernel()
     monkeypatch.undo()
     assert emb.converged
-    # Same energy as in tests/dmet/test_molecule.py::MoleculeTest::test_cc:
-    assert_allclose(emb.e_tot, -3.259355757394294)
+    # Energy converged in the electron number (max_elec_err=1e-8), as in tests/dmet/test_molecule.py::test_cc:
+    assert_allclose(emb.e_tot, -3.2591609682)
     # The cached Fock matrix follows the updates of the mean-field during the self-consistency:
     assert_allclose(emb.get_fock(), emb.mf.get_fock())
